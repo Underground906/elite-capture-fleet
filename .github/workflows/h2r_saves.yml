@@ -1,0 +1,42 @@
+name: h2r_saves
+on:
+  workflow_dispatch:
+    inputs:
+      shards: {description: 'json list of shard names', default: '["test"]'}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: {shard: '${{ fromJson(inputs.shards) }}'}
+    env:
+      RCLONE_CONFIG_R2_TYPE: s3
+      RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+      RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      RCLONE_CONFIG_R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      RCLONE_CONFIG_R2_REGION: auto
+      RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+      WORKLIST: shard${{ matrix.shard }}.json
+      LEDGER_NAME: ledger_saves1224_${{ matrix.shard }}.jsonl
+      BIND_NAME: bind_saves1224_${{ matrix.shard }}.jsonl
+    steps:
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: oven-sh/setup-bun@v2
+      - name: setup
+        run: |
+          curl -s https://rclone.org/install.sh | sudo bash >/dev/null
+          pip install -q beautifulsoup4 lxml html5lib playwright
+          python -m playwright install --with-deps chromium >/dev/null
+          rclone copy r2:enterprise-canon/_jobs/h2r_saves_20261224 job -q
+          cd job && bun add react react-dom >/dev/null 2>&1
+      - name: convert
+        run: |
+          cd job
+          python pipeline.py 4 > run.log 2>&1 || echo "pipeline exit $?"
+          rclone copyto run.log r2:enterprise-canon/_jobs/h2r_saves_20261224/logs/${{ matrix.shard }}.log -q
+          grep -E "^(to do|chunk|ALLDONE)" run.log || true
+          python -c "import json,collections,os;f=os.environ['LEDGER_NAME'];print(collections.Counter(json.loads(l)['status'] for l in open(f)) if os.path.exists(f) else 'no ledger')"
