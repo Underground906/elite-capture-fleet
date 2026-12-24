@@ -1,0 +1,20 @@
+name: h2r_thumbs
+on: { workflow_dispatch: {} }
+jobs:
+  thumbs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      RCLONE_CONFIG_R2_TYPE: s3
+      RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+      RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      RCLONE_CONFIG_R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      RCLONE_CONFIG_R2_REGION: auto
+      RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+    steps:
+      - run: |
+          curl -s https://rclone.org/install.sh | sudo bash >/dev/null
+          pip install -q pillow
+          rclone copyto r2:enterprise-canon/_jobs/h2r_saves_20261224/thumbs.py thumbs.py -q
+          python thumbs.py
