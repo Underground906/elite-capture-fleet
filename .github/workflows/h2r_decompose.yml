@@ -1,0 +1,71 @@
+name: h2r_decompose
+on:
+  workflow_dispatch:
+    inputs:
+      test: {description: 'number of test pages, 0 = everything', default: '6'}
+jobs:
+  test:
+    if: inputs.test != '0'
+    runs-on: ubuntu-latest
+    env:
+      RCLONE_CONFIG_R2_TYPE: s3
+      RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+      RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      RCLONE_CONFIG_R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      RCLONE_CONFIG_R2_REGION: auto
+      RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+    steps:
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          curl -s https://rclone.org/install.sh | sudo bash >/dev/null
+          pip install -q playwright pillow
+          python -m playwright install --with-deps chromium >/dev/null
+          rclone copyto r2:enterprise-canon/_jobs/h2r_saves_20261224/decompose.py decompose.py -q
+      - run: python decompose.py test ${{ inputs.test }}
+  pages:
+    if: inputs.test == '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix: { shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19] }
+    env:
+      RCLONE_CONFIG_R2_TYPE: s3
+      RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+      RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      RCLONE_CONFIG_R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      RCLONE_CONFIG_R2_REGION: auto
+      RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+    steps:
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          curl -s https://rclone.org/install.sh | sudo bash >/dev/null
+          pip install -q playwright pillow
+          python -m playwright install --with-deps chromium >/dev/null
+          rclone copyto r2:enterprise-canon/_jobs/h2r_saves_20261224/decompose.py decompose.py -q
+      - run: python decompose.py pages ${{ matrix.shard }} 20
+  brands:
+    needs: pages
+    if: always() && inputs.test == '0'
+    runs-on: ubuntu-latest
+    env:
+      RCLONE_CONFIG_R2_TYPE: s3
+      RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+      RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      RCLONE_CONFIG_R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      RCLONE_CONFIG_R2_REGION: auto
+      RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+    steps:
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          curl -s https://rclone.org/install.sh | sudo bash >/dev/null
+          pip install -q playwright pillow
+          python -m playwright install --with-deps chromium >/dev/null
+          rclone copyto r2:enterprise-canon/_jobs/h2r_saves_20261224/decompose.py decompose.py -q
+      - run: python decompose.py brands
